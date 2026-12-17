@@ -68,10 +68,7 @@ menu tabmsg Press Tab for full configuration options on menu items.
 menu separator # insert an empty line
 menu separator # insert an empty line
 
-label linux
-  menu label ^Install ${product} ${version}
-  kernel vmlinuz
-  append initrd=initrd.img ${cmdline} quiet
+$installentry
 
 label check
   menu label Test this ^media & install ${product} ${version}
@@ -129,6 +126,13 @@ label returntomain
 """
 
 
+INSTALL_ENTRY_TEMPLATE = """\
+label linux
+  menu label ^Install ${product} ${version}
+  kernel vmlinuz
+  append initrd=initrd.img ${cmdline} quiet\
+"""
+
 # Optional FIPS menu entry
 FIPS_ENTRY_TEMPLATE = """
 label fips
@@ -139,7 +143,7 @@ label fips
 """
 
 
-def install(src, dst, mode=None):
+def install_file(src, dst, mode=None):
     shutil.copyfile(src, dst)
     if mode:
         os.chmod(dst, mode)
@@ -149,6 +153,7 @@ def main(tree, inputs, options):
     name = options["product"]["name"]
     version = options["product"]["version"]
     fips = options.get("fips", False)
+    install = options.get("install", True)
 
     kdir = options["kernel"]["dir"]
     kopts = options["kernel"].get("opts", [])
@@ -163,7 +168,7 @@ def main(tree, inputs, options):
 
     src = os.path.join(data, "usr/share/anaconda/boot/syslinux-splash.png")
     dst = os.path.join(isolinux, "splash.png")
-    install(src, dst)
+    install_file(src, dst)
 
     isolinuxfiles = [("isolinux.bin", 0o755),
                      ("ldlinux.c32", 0o755),
@@ -174,19 +179,25 @@ def main(tree, inputs, options):
     for target, mode in isolinuxfiles:
         src = os.path.join(data, "usr/share/syslinux/", target)
         dst = os.path.join(isolinux, target)
-        install(src, dst, mode)
+        install_file(src, dst, mode)
 
     if debug:
         src = os.path.join(data, "usr/share/syslinux/isolinux-debug.bin")
         dst = os.path.join(isolinux, "isolinux.bin")
-        install(src, dst, 0o755)
+        install_file(src, dst, 0o755)
 
     tplt_variables = {
         "version": version,
         "product": name,
         "cmdline": " ".join(kopts),
+        "installentry": "",
         "fipsentry": ""
     }
+
+    if install:
+        install_tmpl = string.Template(INSTALL_ENTRY_TEMPLATE)
+        installentry = install_tmpl.safe_substitute(tplt_variables)
+        tplt_variables["installentry"] = installentry
 
     # Insert optional fips menu entry
     if fips:

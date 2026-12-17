@@ -45,6 +45,10 @@
         },
         "fips": {
           "type": "boolean"
+        },
+        "install": {
+          "type": "boolean",
+          "default": true
         }
       }
     },
